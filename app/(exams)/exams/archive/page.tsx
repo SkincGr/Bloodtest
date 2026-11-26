@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
-import ExamActions from "@/components/ExamActions";
+import ExamTabs from "@/components/ExamTabs";
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
 
 export const dynamic = "force-dynamic";
@@ -99,8 +99,7 @@ export default async function ExamsArchive({ searchParams }: { searchParams: Pro
                   {exam.groupGen && <span className="muted small">{exam.groupGen.name}</span>}{" "}
                   {exam.examCase && <span className="muted small">· Υπόθεση: {exam.examCase.name}</span>}
                 </h2>
-                {exam.text && <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(exam.text) }} />}
-                <ExamActions
+                <ExamTabs
                   key={exam.id}
                   exam={{
                     id: exam.id,
@@ -114,6 +113,7 @@ export default async function ExamsArchive({ searchParams }: { searchParams: Pro
                     hasPdf,
                     pdfName: exam.prototypeName,
                   }}
+                  textHtml={exam.text ? sanitizeHtml(exam.text) : ""}
                   analysisHtml={exam.analysis ? sanitizeHtml(exam.analysis) : ""}
                   persons={persons.map((p) => ({ id: p.id, name: p.name }))}
                   groups={groups.map((g) => ({ id: g.GroupGen_ID, name: g.name }))}
