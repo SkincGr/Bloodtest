@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { htmlField, parseExamForm, readPdf } from "@/lib/generalExam";
+import { htmlField, parseExamDetails, parseExamForm, readPdf } from "@/lib/generalExam";
 
 // GET /api/general-exam/:id -> the stored PDF (prototype) of a GeneralExam.
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -24,11 +24,16 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const id = Number((await params).id) || 0;
   const f = await req.formData().catch(() => null);
   if (!f) return NextResponse.json({ error: "Μη έγκυρα δεδομένα" }, { status: 400 });
-  // part=text | analysis | pdf: saves only that tab's content (text/analysis = HTML, pdf = new `prototype` file or removePdf=on)
+  // part=details | text | analysis | pdf: saves only that tab's content (details = person/date/title/group/case,
+// text/analysis = HTML, pdf = new `prototype` file or removePdf=on)
   const part = f.get("part");
   if (part) {
     let data;
-    if (part === "text" || part === "analysis") data = { [part]: htmlField(f.get(part)) };
+    if (part === "details") {
+      const d = await parseExamDetails(f);
+      if (d.error !== undefined) return NextResponse.json({ error: d.error }, { status: 400 });
+      data = d.details;
+    } else if (part === "text" || part === "analysis") data = { [part]: htmlField(f.get(part)) };
     else if (part === "pdf") {
       const pdf = await readPdf(f.get("prototype"));
       if (pdf && "error" in pdf) return NextResponse.json({ error: pdf.error }, { status: 400 });

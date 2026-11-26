@@ -8,6 +8,7 @@ type Person = { name: string; height: number };
 type Result = { ok: boolean; text: string };
 
 const fmt = (d: string) => d.split("-").reverse().join("/");
+const show = (w: number) => String(Number(w.toFixed(2))); // 95.4, 90.65 (not rounded to 1 decimal)
 const todayAthens = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Athens" });
 
 // "Νέα μέτρηση": the weight is added by hand (calendar + slider) or from a CSV file.
@@ -24,7 +25,8 @@ export default function NewWeight({ persons }: { persons: Person[] }) {
   const [month, setMonth] = useState(max.slice(0, 7));
   const [marks, setMarks] = useState<Record<string, number>>({});
   const [text, setText] = useState("80.0");
-  const [base, setBase] = useState(80); // the latest stored weight: the slider is centred on it
+  const [base, setBase] = useState(80); // the latest stored weight: where the slider rests when the box is empty
+  const [span, setSpan] = useState<{ min: number; max: number } | null>(null); // lowest / highest weight of the person
   const [replace, setReplace] = useState<number | null>(null); // weight already stored for the day, waiting for a confirmation
   const askedFor = useRef<number | undefined>(undefined);
 
@@ -41,12 +43,12 @@ export default function NewWeight({ persons }: { persons: Person[] }) {
       .then((j) => {
         if (stale || !j.days) return;
         setMarks(j.days);
+        setSpan(j.min != null && j.max != null ? { min: j.min, max: j.max } : null);
         if (askedFor.current !== height) {
-          // first read for this person: start from their latest weight
+          // first read for this person: the weight of the chosen day, or an empty box when the day has none
           askedFor.current = height;
-          const w = j.last?.weight ?? 80;
-          setBase(w);
-          setText(w.toFixed(1));
+          setBase(j.last?.weight ?? 80);
+          setText(j.days[date] != null ? show(j.days[date]) : "");
         }
       })
       .catch(() => {});
@@ -57,8 +59,9 @@ export default function NewWeight({ persons }: { persons: Person[] }) {
 
   const kg = parseFloat(text.replace(",", "."));
   const validKg = isFinite(kg) && kg >= MIN_KG && kg <= MAX_KG;
-  const lo = Math.max(MIN_KG, Math.round(base) - 20);
-  const hi = Math.min(MAX_KG, lo + 40);
+  // slider: from the person's lowest weight - 10 to their highest + 10 (±20 around the latest one when there is no history)
+  const lo = Math.max(MIN_KG, span ? Math.floor(span.min) - 10 : Math.round(base) - 20);
+  const hi = Math.min(MAX_KG, span ? Math.ceil(span.max) + 10 : Math.round(base) + 20);
   const name = persons.find((p) => p.height === height)?.name;
 
   async function post(body: object) {
@@ -133,7 +136,12 @@ export default function NewWeight({ persons }: { persons: Person[] }) {
           <div className="newweight">
             <div>
               <div className="muted small" style={{ marginBottom: 4 }}>Ημερομηνία</div>
-              <WeightCalendar value={date} max={max} marks={marks} onPick={(d) => { setDate(d); setResult(null); setReplace(null); }} onMonth={setMonth} />
+              <WeightCalendar value={date} max={max} marks={marks} onPick={(d) => {
+                setDate(d);
+                setResult(null);
+                setReplace(null);
+                setText(marks[d] != null ? show(marks[d]) : ""); // the weight of the day, or empty when it has none
+              }} onMonth={setMonth} />
               <p className="small" style={{ margin: "6px 0 0" }}>
                 {fmt(date)}
                 {marks[date] != null && <span className="muted"> · υπάρχει ήδη {marks[date]} kg</span>}

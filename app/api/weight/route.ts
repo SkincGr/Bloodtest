@@ -12,7 +12,8 @@ type Body = {
 const isDay = (d: unknown): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d));
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Athens" });
 
-// ?height=193&month=2026-11 -> the days of that month that have a weight (for the calendar) and the latest weight.
+// ?height=193&month=2026-11 -> the days of that month that have a weight (for the calendar), the latest weight,
+// and the person's lowest / highest weight ever (min, max: null when there is none).
 export async function GET(req: Request) {
   const u = new URL(req.url);
   const height = Number(u.searchParams.get("height"));
@@ -22,13 +23,19 @@ export async function GET(req: Request) {
   const from = new Date(`${month}-01`);
   const to = new Date(from);
   to.setUTCMonth(to.getUTCMonth() + 1);
-  const [rows, last] = await Promise.all([
+  const [rows, last, span] = await Promise.all([
     prisma.weight.findMany({ where: { height, date: { gte: from, lt: to } }, orderBy: { weight: "desc" } }), // lowest wins below
     prisma.weight.findFirst({ where: { height }, orderBy: [{ date: "desc" }, { weight: "asc" }] }),
+    prisma.weight.aggregate({ where: { height }, _min: { weight: true }, _max: { weight: true } }), // for the slider range
   ]);
   const days: Record<string, number> = {};
   for (const r of rows) days[r.date.toISOString().slice(0, 10)] = r.weight;
-  return NextResponse.json({ days, last: last ? { date: last.date.toISOString().slice(0, 10), weight: last.weight } : null });
+  return NextResponse.json({
+    days,
+    last: last ? { date: last.date.toISOString().slice(0, 10), weight: last.weight } : null,
+    min: span._min.weight,
+    max: span._max.weight,
+  });
 }
 
 // Adds weights. As in the Access import, only the LOWEST weight of a day is kept per person (height):

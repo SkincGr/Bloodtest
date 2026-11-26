@@ -32,8 +32,10 @@ export type ExamFields = {
   removePdf: boolean;
 };
 
-// Validates the multipart form of a GeneralExam (create and edit). Returns the fields or an error message.
-export async function parseExamForm(f: FormData): Promise<{ fields: ExamFields; error?: undefined } | { fields?: undefined; error: string }> {
+export type ExamDetails = { personId: number; date: Date; title: string; GroupGen_ID: number | null; caseId: number | null };
+
+// Validates the details of a record (person, date, title, group, case). Returns them or an error message.
+export async function parseExamDetails(f: FormData): Promise<{ details: ExamDetails; error?: undefined } | { details?: undefined; error: string }> {
   const personId = Number(str(f.get("person")));
   const date = str(f.get("date"));
   const title = str(f.get("title"));
@@ -41,23 +43,26 @@ export async function parseExamForm(f: FormData): Promise<{ fields: ExamFields; 
     return { error: "Συμπλήρωσε πρόσωπο, ημερομηνία και τίτλο" };
   if (!(await prisma.person.findUnique({ where: { id: personId } }))) return { error: "Άγνωστο πρόσωπο" };
 
-  const pdf = await readPdf(f.get("prototype"));
-  if (pdf && "error" in pdf) return { error: pdf.error };
-
   const GroupGen_ID = Number(str(f.get("group"))) || null;
   if (GroupGen_ID && !(await prisma.groupGen.findUnique({ where: { GroupGen_ID } }))) return { error: "Άγνωστη ομάδα" };
   const caseId = Number(str(f.get("case"))) || null;
   if (caseId && !(await prisma.examCase.findUnique({ where: { id: caseId } }))) return { error: "Άγνωστη υπόθεση" };
+  return { details: { personId, date: new Date(date), title, GroupGen_ID, caseId } };
+}
+
+// Validates the multipart form of a GeneralExam (create and edit). Returns the fields or an error message.
+export async function parseExamForm(f: FormData): Promise<{ fields: ExamFields; error?: undefined } | { fields?: undefined; error: string }> {
+  const d = await parseExamDetails(f);
+  if (d.error !== undefined) return { error: d.error };
+
+  const pdf = await readPdf(f.get("prototype"));
+  if (pdf && "error" in pdf) return { error: pdf.error };
 
   return {
     fields: {
-      personId,
-      date: new Date(date),
-      title,
+      ...d.details,
       text: htmlField(f.get("text")),
       analysis: htmlField(f.get("analysis")),
-      GroupGen_ID,
-      caseId,
       pdf,
       removePdf: f.get("removePdf") === "on",
     },

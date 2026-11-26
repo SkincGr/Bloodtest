@@ -193,3 +193,7 @@ td.chg0, td.chg1, td.chg2 { border-radius:0; padding:5px 10px; font-weight:600; 
 .examtabs .ghost { margin-bottom:4px; }
 .examtabpane { padding-top:12px; }
 .examtabpane[hidden] { display:none; }
+.details { margin:0; display:grid; gap:8px; max-width:640px; }
+.details > div { display:grid; grid-template-columns:130px 1fr; gap:12px; }
+.details dt, .details dd { margin:0; }
+.details dd { font-weight:600; }

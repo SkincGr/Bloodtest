@@ -1,18 +1,32 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import EditGeneralExam, { type EditableExam } from "./EditGeneralExam";
 import RichTextField from "./RichTextField";
 
-type Tab = "text" | "analysis" | "pdf";
+export type EditableExam = {
+  id: number;
+  personId: number;
+  date: string; // YYYY-MM-DD
+  title: string;
+  text: string | null;
+  analysis: string | null;
+  groupId: number | null;
+  caseId: number | null;
+  hasPdf: boolean;
+  pdfName: string | null;
+};
+type Named = { id: number; name: string }[];
+
+type Tab = "details" | "text" | "analysis" | "pdf";
 const TABS: { id: Tab; label: string }[] = [
+  { id: "details", label: "Στοιχεία" },
   { id: "text", label: "Κείμενο" },
   { id: "analysis", label: "Ανάλυση" },
   { id: "pdf", label: "Πρότυπο" },
 ];
 
 // Saves the content of one tab only (PATCH with part=<tab>) and refreshes the page data.
-function useSavePart(examId: number, part: Tab, onSaved: () => void) {
+function useSavePart(examId: number, part: Tab, onSaved: (saved: FormData) => void | "navigated") {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -26,8 +40,7 @@ function useSavePart(examId: number, part: Tab, onSaved: () => void) {
       const res = await fetch(`/api/general-exam/${examId}`, { method: "PATCH", body: fd });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error ?? "Αποτυχία αποθήκευσης");
-      onSaved();
-      router.refresh();
+      if (onSaved(fd) !== "navigated") router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Αποτυχία αποθήκευσης");
     } finally {
@@ -35,6 +48,70 @@ function useSavePart(examId: number, part: Tab, onSaved: () => void) {
     }
   };
   return { busy, error, setError, save };
+}
+
+// Στοιχεία tab: person, date, title, group, case. Επεξεργασία → form → Φύλαξη.
+function DetailsPane({ exam, persons, groups, cases }: { exam: EditableExam; persons: Named; groups: Named; cases: Named }) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const { busy, error, setError, save } = useSavePart(exam.id, "details", (fd) => {
+    setEditing(false);
+    const person = Number(fd.get("person"));
+    if (person === exam.personId) return;
+    router.push(`/exams/archive?person=${person}&id=${exam.id}`); // the record now belongs to someone else
+    return "navigated";
+  });
+  const name = (list: Named, id: number | null) => list.find((x) => x.id === id)?.name ?? "—";
+  const rows: [string, string][] = [
+    ["Πρόσωπο", name(persons, exam.personId)],
+    ["Ημερομηνία", exam.date.split("-").reverse().join("/")],
+    ["Τίτλος", exam.title],
+    ["Ομάδα", name(groups, exam.groupId)],
+    ["Υπόθεση", name(cases, exam.caseId)],
+  ];
+  return editing ? (
+    <form className="addform" onSubmit={save} style={{ margin: 0 }}>
+      <label>Πρόσωπο
+        <select name="person" required defaultValue={exam.personId}>
+          {persons.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </label>
+      <label>Ημερομηνία
+        <input type="date" name="date" required defaultValue={exam.date} />
+      </label>
+      <label>Τίτλος
+        <input name="title" required maxLength={300} defaultValue={exam.title} />
+      </label>
+      <label>Ομάδα
+        <select name="group" defaultValue={exam.groupId ?? ""}>
+          <option value="">— καμία —</option>
+          {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+        </select>
+      </label>
+      <label>Υπόθεση
+        <select name="case" defaultValue={exam.caseId ?? ""}>
+          <option value="">— καμία —</option>
+          {cases.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </label>
+      <div className="row">
+        <button type="submit" disabled={busy}>{busy ? "Φύλαξη…" : "Φύλαξη"}</button>
+        <button type="button" className="ghost" onClick={() => { setEditing(false); setError(""); }}>Άκυρο</button>
+        {error && <span className="bad">{error}</span>}
+      </div>
+    </form>
+  ) : (
+    <>
+      <div className="row" style={{ marginBottom: 8 }}>
+        <button type="button" className="ghost" onClick={() => setEditing(true)}>Επεξεργασία</button>
+      </div>
+      <dl className="details">
+        {rows.map(([k, v]) => (
+          <div key={k}><dt className="muted">{k}</dt><dd>{v}</dd></div>
+        ))}
+      </dl>
+    </>
+  );
 }
 
 // Text / Analysis tab: the HTML, with Επεξεργασία → editor → Φύλαξη.
@@ -109,7 +186,7 @@ function PdfPane({ exam }: { exam: EditableExam }) {
 }
 
 // The three tabs of a record in the archive: ΚΕΙΜΕΝΟ · ΑΝΑΛΥΣΗ · ΠΡΟΤΥΠΟ. Each one shows its content and has its own
-// Επεξεργασία / Φύλαξη. "Στοιχεία" edits the rest of the record (person, date, title, group, case) in the full form.
+// Επεξεργασία / Φύλαξη. The first tab, Στοιχεία, holds the details of the record (person, date, title, group, case).
 // All panels stay mounted (hidden when not selected), so an edit in progress survives switching tabs.
 export default function ExamTabs({
   exam,
@@ -122,13 +199,12 @@ export default function ExamTabs({
   exam: EditableExam;
   textHtml: string; // already sanitized on the server
   analysisHtml: string;
-  persons: { id: number; name: string }[];
-  groups: { id: number; name: string }[];
-  cases: { id: number; name: string }[];
+  persons: Named;
+  groups: Named;
+  cases: Named;
 }) {
-  const [tab, setTab] = useState<Tab>("text");
-  const [visited, setVisited] = useState<Set<Tab>>(new Set(["text"])); // the PDF viewer loads when first opened
-  const [details, setDetails] = useState(false);
+  const [tab, setTab] = useState<Tab>("details"); // a record opens on Στοιχεία
+  const [visited, setVisited] = useState<Set<Tab>>(new Set(["details"])); // the PDF viewer loads when first opened
   const pick = (t: Tab) => { setTab(t); setVisited(new Set(visited).add(t)); };
 
   return (
@@ -140,10 +216,11 @@ export default function ExamTabs({
             {t.label}
           </button>
         ))}
-        <span style={{ flex: 1 }} />
-        <button type="button" className="ghost" onClick={() => setDetails(true)} title="Πρόσωπο, ημερομηνία, τίτλος, ομάδα, υπόθεση">Στοιχεία</button>
       </div>
 
+      <div role="tabpanel" id="pane-details" aria-labelledby="tab-details" hidden={tab !== "details"} className="examtabpane">
+        {visited.has("details") && <DetailsPane exam={exam} persons={persons} groups={groups} cases={cases} />}
+      </div>
       <div role="tabpanel" id="pane-text" aria-labelledby="tab-text" hidden={tab !== "text"} className="examtabpane">
         <HtmlPane examId={exam.id} field="text" label="Κείμενο" raw={exam.text} html={textHtml} />
       </div>
@@ -153,8 +230,6 @@ export default function ExamTabs({
       <div role="tabpanel" id="pane-pdf" aria-labelledby="tab-pdf" hidden={tab !== "pdf"} className="examtabpane">
         {visited.has("pdf") && <PdfPane exam={exam} />}
       </div>
-
-      <EditGeneralExam exam={exam} persons={persons} groups={groups} cases={cases} open={details} onClose={() => setDetails(false)} />
     </>
   );
 }
