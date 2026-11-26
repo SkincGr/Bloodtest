@@ -1,12 +1,11 @@
 import { prisma } from "@/lib/db";
 import { dateFilter, readPeriod } from "@/lib/period";
-import { aggregate, bucketLabel, UNITS } from "@/lib/weightUnit";
+import { aggregate, bucketLabel, signed, UNIT_ADJ, UNIT_DAYS, UNITS } from "@/lib/weightUnit";
+import WeightTable from "@/components/WeightTable";
 import LineChart from "@/components/LineChart";
 import WeightFilters from "@/components/WeightFilters";
 
 export const dynamic = "force-dynamic";
-
-const PER_ROW = 5; // date/weight column pairs in the table
 
 export default async function Weight({
   searchParams,
@@ -30,7 +29,17 @@ export default async function Weight({
   const weights = rows.map((r) => r.weight);
   const stat = (n: number) => Number(n.toFixed(2));
   const points = aggregate(rows.map((r) => ({ date: r.date.toISOString().slice(0, 10), weight: r.weight })), unit);
-  const tableRows = Math.ceil(points.length / PER_ROW);
+  // Table: change from the previous measurement (the previous point of the chart), and that change per day.
+  const tableData = points.map((p, i) => {
+    const d = i ? p.value - points[i - 1].value : 0;
+    const days = i ? (Date.parse(p.date) - Date.parse(points[i - 1].date)) / 86400000 : 0;
+    return { label: bucketLabel(p.date, unit), value: p.value, change: i ? signed(d) : "", rate: i ? d / days : null, pct: i ? (d / days / points[i - 1].value) * 100 : null };
+  });
+  // First -> last measurement of the period, and that change spread over the elapsed time in the display unit.
+  const first = rows[0], last = rows[rows.length - 1];
+  const total = first && last ? last.weight - first.weight : 0;
+  const elapsed = first && last ? (last.date.getTime() - first.date.getTime()) / 86400000 / UNIT_DAYS[unit] : 0;
+  const day = (d: Date) => d.toISOString().slice(0, 10).split("-").reverse().join("/");
 
   return (
     <>
@@ -45,35 +54,17 @@ export default async function Weight({
             {rows.length} μετρήσεις · {points.length} σημεία (μέσος όρος ανά {UNITS[unit].toLowerCase()}) · Max:{" "}
             <b>{stat(Math.max(...weights))}</b> · Min: <b>{stat(Math.min(...weights))}</b> · Average:{" "}
             <b>{stat(weights.reduce((a, b) => a + b, 0) / weights.length)}</b>
+            {elapsed > 0 && (
+              <>
+                {" "}· Μεταβολή: <b title={`${day(first.date)}: ${first.weight} kg → ${day(last.date)}: ${last.weight} kg`}>{signed(total)}</b>{" "}
+                (πρώτη → τελευταία μέτρηση) · Μέση {UNIT_ADJ[unit]} μεταβολή: <b>{signed(total / elapsed)}</b>
+              </>
+            )}
           </p>
           {view === "chart" ? (
-            <LineChart points={points} min={null} max={null} condition={null} />
+            <LineChart points={points} min={null} max={null} condition={null} unit={unit} />
           ) : (
-            <div className="gridwrap" style={{ margin: 0 }}>
-              <table className="grid wgrid" style={{ tableLayout: "fixed", width: "100%" }}>
-                <thead>
-                  <tr>
-                    {Array.from({ length: PER_ROW }, (_, k) => [
-                      <th key={`d${k}`} className={k % 2 ? "" : "alt"}>{UNITS[unit]}</th>,
-                      <th key={`v${k}`} className={k % 2 ? "c" : "c alt"}>kg</th>,
-                    ])}
-                  </tr>
-                </thead>
-                <tbody>
-                  {Array.from({ length: tableRows }, (_, r) => (
-                    <tr key={r}>
-                      {Array.from({ length: PER_ROW }, (_, k) => {
-                        const p = points[k * tableRows + r]; // oldest first, increasing down each column
-                        return [
-                          <td key={`d${k}`} className={k % 2 ? "" : "alt"}>{p ? bucketLabel(p.date, unit) : ""}</td>,
-                          <td key={`v${k}`} className={k % 2 ? "c" : "c alt"}>{p?.value ?? ""}</td>,
-                        ];
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <WeightTable rows={tableData} unitLabel={UNITS[unit]} />
           )}
         </div>
       )}

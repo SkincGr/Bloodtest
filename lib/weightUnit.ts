@@ -8,6 +8,18 @@ export const UNITS: Record<string, string> = {
   year: "Έτος",
 };
 
+// Length of a display unit in days, and its adjective for "average <daily> change".
+export const UNIT_DAYS: Record<string, number> = { day: 1, week: 7, month: 365.25 / 12, quarter: 365.25 / 4, half: 365.25 / 2, year: 365.25 };
+export const UNIT_ADJ: Record<string, string> = {
+  day: "ημερήσια", week: "εβδομαδιαία", month: "μηνιαία", quarter: "τριμηνιαία", half: "εξαμηνιαία", year: "ετήσια",
+};
+
+// A change with its sign and 2 decimals at most: "+0.5", "−1.2", "0".
+export function signed(n: number): string {
+  const d = Number(n.toFixed(2));
+  return d > 0 ? `+${d}` : d < 0 ? `−${Math.abs(d)}` : "0";
+}
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 // First day (YYYY-MM-DD) of the bucket a date (YYYY-MM-DD) falls in.
@@ -59,3 +71,11 @@ export function aggregate(rows: { date: string; weight: number }[], unit: string
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, e]) => ({ date, value: Math.round((e.sum / e.n) * 100) / 100, out: false }));
 }
+
+// Daily change, in % of the body weight per day (absolute), from which a change counts as medium / large.
+// Relative to the weight so it fits a 60 kg and a 100 kg person alike.
+export const CHANGE_LEVELS = [0.5, 1] as const;
+
+// 0 = normal, 1 = medium, 2 = large.
+export const changeLevel = (pctPerDay: number): 0 | 1 | 2 =>
+  pctPerDay >= CHANGE_LEVELS[1] ? 2 : pctPerDay >= CHANGE_LEVELS[0] ? 1 : 0;

@@ -36,7 +36,10 @@ export const SECTIONS: Section[] = [
     href: "/weight",
     label: "Εξέλιξη Βάρους",
     paths: ["/weight"],
-    sub: [{ href: "/weight", label: "Γράφημα" }],
+    sub: [
+      { href: "/weight", label: "Γράφημα", exact: true },
+      { href: "/weight/new", label: "Νέα μέτρηση" },
+    ],
   },
 ];
 

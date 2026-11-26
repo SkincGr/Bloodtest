@@ -1,7 +1,14 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { bucketLabel } from "@/lib/weightUnit";
+
 // Dependency-free SVG line chart: one series, optional normal-range band, out-of-range points in red.
+// A button shows / hides the measurements (value + date) next to every point.
 export type ChartPoint = { date: string; value: number; out: boolean }; // date = YYYY-MM-DD, sorted asc
 
-const W = 720, H = 240, L = 52, R = 16, T = 18, B = 34;
+const BASE_W = 720, H = 240, L = 52, R = 16, B = 34;
+const PER_POINT = 48; // width given to one labelled point when the measurements are shown
+const MAX_W = 6000;
 
 const fmtDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}`;
 const MONTHS = ["ΙΑΝ", "ΦΕΒ", "ΜΑΡ", "ΑΠΡ", "ΜΑΙ", "ΙΟΥΝ", "ΙΟΥΛ", "ΑΥΓ", "ΣΕΠ", "ΟΚΤ", "ΝΟΕ", "ΔΕΚ"];
@@ -14,12 +21,24 @@ export default function LineChart({
   min,
   max,
   condition,
+  unit,
 }: {
   points: ChartPoint[];
   min: number | null;
   max: number | null;
   condition: string | null;
+  unit?: string; // weight chart: the display unit (week, month, ...); the label of a point is then its week / month / ...
 }) {
+  const [show, setShow] = useState(points.length <= 20);
+  const scroller = useRef<HTMLDivElement>(null);
+  const W = show ? Math.min(MAX_W, Math.max(BASE_W, points.length * PER_POINT + L + R)) : BASE_W;
+  const T = show ? 34 : 18; // room above the highest point for its two lines of text
+
+  // A wide chart opens on its latest measurements.
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth;
+  }, [show, W]);
+
   if (points.length === 0) return null;
 
   // Normal range as [low, high]; open ends are null.
@@ -58,33 +77,58 @@ export default function LineChart({
     while (xLabels.length > 1 && x(lastIdx) - x(xLabels[xLabels.length - 1].i) < MIN_GAP) xLabels.pop();
     xLabels.push({ p: points[lastIdx], i: lastIdx });
   }
-  const showValues = points.length <= 20;
+
+  // Measurements: value + date (or week / month ...) above a point; a label that would touch the previous one is skipped.
+  const label = (d: string) => (unit ? bucketLabel(d, unit) : fmtDate(d));
+  const MIN_LABEL_GAP = 40;
+  const shown = new Set<number>();
+  if (show) {
+    let last = -Infinity;
+    points.forEach((_, i) => {
+      if (x(i) - last >= MIN_LABEL_GAP) {
+        shown.add(i);
+        last = x(i);
+      }
+    });
+  }
 
   return (
-    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img">
-      {(low != null || high != null) && (
-        <rect className="band" x={L} width={W - L - R} y={bandTop} height={Math.max(0, bandBottom - bandTop)} />
-      )}
-      {yTicks.map((v, k) => (
-        <g key={k}>
-          <line className="grid" x1={L} x2={W - R} y1={y(v)} y2={y(v)} />
-          <text className="tick" x={L - 6} y={y(v) + 4} textAnchor="end">{fmtNum(v, span)}</text>
-        </g>
-      ))}
-      {xLabels.map(({ p, i }) => (
-        <text key={p.date} className="tick x" x={x(i)} y={H - 12} textAnchor="middle">{fmtAxis(p.date)}</text>
-      ))}
-      <path className="line" d={path} />
-      {points.map((p, i) => (
-        <g key={p.date}>
-          <circle className={p.out ? "pt out" : "pt"} cx={x(i)} cy={y(p.value)} r={points.length > 150 ? 1.5 : 4}>
-            <title>{`${fmtDate(p.date)}: ${p.value}`}</title>
-          </circle>
-          {showValues && (
-            <text className={p.out ? "val out" : "val"} x={x(i)} y={y(p.value) - 9} textAnchor="middle">{p.value}</text>
+    <>
+      <div className="chartbar">
+        <button type="button" onClick={() => setShow(!show)} aria-pressed={show}>
+          {show ? "Απόκρυψη μετρήσεων" : "Εμφάνιση μετρήσεων"}
+        </button>
+      </div>
+      <div ref={scroller} className="chartscroll">
+        <svg className={W > BASE_W ? "chart wide" : "chart"} viewBox={`0 0 ${W} ${H}`} width={W > BASE_W ? W : undefined} role="img">
+          {(low != null || high != null) && (
+            <rect className="band" x={L} width={W - L - R} y={bandTop} height={Math.max(0, bandBottom - bandTop)} />
           )}
-        </g>
-      ))}
-    </svg>
+          {yTicks.map((v, k) => (
+            <g key={k}>
+              <line className="grid" x1={L} x2={W - R} y1={y(v)} y2={y(v)} />
+              <text className="tick" x={L - 6} y={y(v) + 4} textAnchor="end">{fmtNum(v, span)}</text>
+            </g>
+          ))}
+          {xLabels.map(({ p, i }) => (
+            <text key={p.date} className="tick x" x={x(i)} y={H - 12} textAnchor="middle">{fmtAxis(p.date)}</text>
+          ))}
+          <path className="line" d={path} />
+          {points.map((p, i) => (
+            <g key={p.date}>
+              <circle className={p.out ? "pt out" : "pt"} cx={x(i)} cy={y(p.value)} r={points.length > 150 && !show ? 1.5 : 4}>
+                <title>{`${label(p.date)}: ${p.value}`}</title>
+              </circle>
+              {shown.has(i) && (
+                <>
+                  <text className={p.out ? "val out" : "val"} x={x(i)} y={y(p.value) - 9} textAnchor="middle">{p.value}</text>
+                  <text className="vdate" x={x(i)} y={y(p.value) - 20} textAnchor="middle">{label(p.date)}</text>
+                </>
+              )}
+            </g>
+          ))}
+        </svg>
+      </div>
+    </>
   );
 }
