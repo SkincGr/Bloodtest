@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { parseExamForm } from "@/lib/generalExam";
 
-// POST multipart: person, date (YYYY-MM-DD), title, text? (HTML), analysis? (HTML), group? (GroupGen_ID), prototype? (PDF file)
+// POST multipart: person, date (YYYY-MM-DD), title, text? (HTML), analysis? (HTML), group? (GroupGen_ID), case? (ExamCase id), prototype? (PDF file)
 export async function POST(req: Request) {
   const f = await req.formData().catch(() => null);
   if (!f) return NextResponse.json({ error: "Μη έγκυρα δεδομένα" }, { status: 400 });

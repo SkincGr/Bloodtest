@@ -10,13 +10,30 @@ const MONTHS = ["Ιανουαρίου", "Φεβρουαρίου", "Μαρτίο�
 const dayMonth = (d: Date) => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 
 // Same format as the blood-tests archive: dates (grouped by year) on the left, the selected record on the right.
-export default async function ExamsArchive({ searchParams }: { searchParams: Promise<{ person?: string; id?: string }> }) {
+export default async function ExamsArchive({ searchParams }: { searchParams: Promise<{ person?: string; id?: string; group?: string; case?: string }> }) {
   const sp = await searchParams;
   const persons = await prisma.person.findMany({ orderBy: { id: "asc" } });
   const personId = Number(sp.person) || persons[0]?.id;
   const groups = await prisma.groupGen.findMany({ orderBy: { name: "asc" } });
+  // Group filter: "" = all (default), "none" = records without a group, else a group id.
+  const gSel = sp.group === "none" ? "none" : String(groups.find((g) => g.GroupGen_ID === Number(sp.group))?.GroupGen_ID ?? "");
+  const perGroup = new Map(
+    (await prisma.generalExam.groupBy({ by: ["GroupGen_ID"], where: { personId }, _count: { _all: true } })).map((c) => [c.GroupGen_ID, c._count._all]),
+  );
+  // Case (Υπόθεση) filter, same idea: "" = all, "none" = without a case, else a case id.
+  const cases = await prisma.examCase.findMany({ orderBy: { name: "asc" } });
+  const cSel = sp.case === "none" ? "none" : String(cases.find((c) => c.id === Number(sp.case))?.id ?? "");
+  const perCase = new Map(
+    (await prisma.generalExam.groupBy({ by: ["caseId"], where: { personId }, _count: { _all: true } })).map((c) => [c.caseId, c._count._all]),
+  );
+  const total = [...perGroup.values()].reduce((a, b) => a + b, 0);
+  const q = (gSel ? `&group=${gSel}` : "") + (cSel ? `&case=${cSel}` : ""); // keeps the filter in the links
   const exams = await prisma.generalExam.findMany({
-    where: { personId },
+    where: {
+      personId,
+      ...(gSel === "none" ? { GroupGen_ID: null } : gSel ? { GroupGen_ID: Number(gSel) } : {}),
+      ...(cSel === "none" ? { caseId: null } : cSel ? { caseId: Number(cSel) } : {}),
+    },
     orderBy: [{ date: "desc" }, { id: "desc" }],
     select: { id: true, date: true, title: true },
   });
@@ -24,7 +41,7 @@ export default async function ExamsArchive({ searchParams }: { searchParams: Pro
   const exam = selectedId
     ? await prisma.generalExam.findUnique({
         where: { id: selectedId },
-        include: { groupGen: true },
+        include: { groupGen: true, examCase: true },
         omit: { prototype: true },
       })
     : null;
@@ -39,10 +56,28 @@ export default async function ExamsArchive({ searchParams }: { searchParams: Pro
             <option key={p.id} value={p.id}>{p.name}</option>
           ))}
         </select>
+        <label className="muted">Ομάδα{" "}
+          <select name="group" defaultValue={gSel} aria-label="Ομάδα">
+            <option value="">Όλες ({total})</option>
+            {groups.map((g) => (
+              <option key={g.GroupGen_ID} value={g.GroupGen_ID}>{g.name} ({perGroup.get(g.GroupGen_ID) ?? 0})</option>
+            ))}
+            {(perGroup.get(null) ?? 0) > 0 && <option value="none">Χωρίς ομάδα ({perGroup.get(null)})</option>}
+          </select>
+        </label>
+        <label className="muted">Υπόθεση{" "}
+          <select name="case" defaultValue={cSel} aria-label="Υπόθεση">
+            <option value="">Όλες ({total})</option>
+            {cases.map((c) => (
+              <option key={c.id} value={c.id}>{c.name} ({perCase.get(c.id) ?? 0})</option>
+            ))}
+            {(perCase.get(null) ?? 0) > 0 && <option value="none">Χωρίς υπόθεση ({perCase.get(null)})</option>}
+          </select>
+        </label>
         <button type="submit">Εμφάνιση</button>
       </form>
       {exams.length === 0 ? (
-        <p className="muted">Δεν υπάρχουν εγγραφές.</p>
+        <p className="muted">{gSel || cSel ? "Δεν υπάρχουν εγγραφές με αυτά τα φίλτρα." : "Δεν υπάρχουν εγγραφές."}</p>
       ) : (
         <div className="split">
           <aside className="card dates">
@@ -50,7 +85,7 @@ export default async function ExamsArchive({ searchParams }: { searchParams: Pro
               (i === 0 || e.date.getUTCFullYear() !== exams[i - 1].date.getUTCFullYear()) && (
                 <div className="yr" key={`y${e.date.getUTCFullYear()}`}>{e.date.getUTCFullYear()}</div>
               ),
-              <Link key={e.id} href={`/exams/archive?person=${personId}&id=${e.id}`} className={e.id === selectedId ? "active" : ""}>
+              <Link key={e.id} href={`/exams/archive?person=${personId}&id=${e.id}${q}`} className={e.id === selectedId ? "active" : ""}>
                 {dayMonth(e.date)} <span className="muted">({e.title})</span>
               </Link>,
             ])}
@@ -61,7 +96,8 @@ export default async function ExamsArchive({ searchParams }: { searchParams: Pro
               <>
                 <h2>
                   {greek(exam.date)} · {exam.title}{" "}
-                  {exam.groupGen && <span className="muted small">{exam.groupGen.name}</span>}
+                  {exam.groupGen && <span className="muted small">{exam.groupGen.name}</span>}{" "}
+                  {exam.examCase && <span className="muted small">· Υπόθεση: {exam.examCase.name}</span>}
                 </h2>
                 {exam.text && <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(exam.text) }} />}
                 <ExamActions
@@ -74,12 +110,14 @@ export default async function ExamsArchive({ searchParams }: { searchParams: Pro
                     text: exam.text,
                     analysis: exam.analysis,
                     groupId: exam.GroupGen_ID,
+                    caseId: exam.caseId,
                     hasPdf,
                     pdfName: exam.prototypeName,
                   }}
                   analysisHtml={exam.analysis ? sanitizeHtml(exam.analysis) : ""}
                   persons={persons.map((p) => ({ id: p.id, name: p.name }))}
                   groups={groups.map((g) => ({ id: g.GroupGen_ID, name: g.name }))}
+                  cases={cases.map((c) => ({ id: c.id, name: c.name }))}
                 />
               </>
             )}

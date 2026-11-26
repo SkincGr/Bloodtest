@@ -7,12 +7,13 @@ type Person = { id: number; name: string };
 type Group = { id: number; name: string };
 
 // "+" button that opens the form for a new GeneralExam record.
-export default function NewGeneralExam({ persons, groups }: { persons: Person[]; groups: Group[] }) {
+export default function NewGeneralExam({ persons, groups, cases }: { persons: Person[]; groups: Group[]; cases: Group[] }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState<{ id: number; person: string } | null>(null);
   const [group, setGroup] = useState("");
+  const [theCase, setTheCase] = useState("");
   const [formKey, setFormKey] = useState(0); // remounts the editors after a save
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -26,7 +27,8 @@ export default function NewGeneralExam({ persons, groups }: { persons: Person[];
       if (!res.ok) throw new Error(j.error ?? "Αποτυχία αποθήκευσης");
       const person = form.querySelector<HTMLSelectElement>("[name=person]")!.value;
       setSaved({ id: j.id, person });
-        setGroup("");
+      setGroup("");
+      setTheCase("");
       setFormKey((k) => k + 1);
       setOpen(false);
     } catch (err) {
@@ -69,6 +71,12 @@ export default function NewGeneralExam({ persons, groups }: { persons: Person[];
             <select name="group" value={group} onChange={(e) => setGroup(e.target.value)}>
               <option value="">— καμία —</option>
               {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            </select>
+          </label>
+          <label>Υπόθεση
+            <select name="case" value={theCase} onChange={(e) => setTheCase(e.target.value)}>
+              <option value="">— καμία —</option>
+              {cases.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
           <RichTextField key={`t${formKey}`} name="text" label="Κείμενο" minHeight={160} />

@@ -82,6 +82,13 @@ model GroupGen {
   exams       GeneralExam[]
 }
 
+// Υπόθεση: a case that general exams belong to (e.g. one health problem followed over time).
+model ExamCase {
+  id    Int           @id @default(autoincrement())
+  name  String        @unique
+  exams GeneralExam[]
+}
+
 // A general (free-form) exam record: text and analysis, plus the original PDF.
 model GeneralExam {
   id            Int       @id @default(autoincrement())
@@ -95,6 +102,8 @@ model GeneralExam {
   prototypeName String? // original file name of the PDF
   GroupGen_ID   Int?
   groupGen      GroupGen? @relation(fields: [GroupGen_ID], references: [GroupGen_ID])
+  caseId        Int?
+  examCase      ExamCase? @relation(fields: [caseId], references: [id])
 
   @@index([personId, date])
 }

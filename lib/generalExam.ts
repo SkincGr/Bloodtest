@@ -12,6 +12,7 @@ export type ExamFields = {
   text: string | null;
   analysis: string | null;
   GroupGen_ID: number | null;
+  caseId: number | null;
   pdf: { data: Uint8Array<ArrayBuffer>; name: string } | null; // a newly uploaded PDF
   removePdf: boolean;
 };
@@ -36,6 +37,8 @@ export async function parseExamForm(f: FormData): Promise<{ fields: ExamFields; 
 
   const GroupGen_ID = Number(str(f.get("group"))) || null;
   if (GroupGen_ID && !(await prisma.groupGen.findUnique({ where: { GroupGen_ID } }))) return { error: "Άγνωστη ομάδα" };
+  const caseId = Number(str(f.get("case"))) || null;
+  if (caseId && !(await prisma.examCase.findUnique({ where: { id: caseId } }))) return { error: "Άγνωστη υπόθεση" };
 
   // text and analysis are HTML (sanitized); an editor with no visible content counts as empty
   const html = (v: FormDataEntryValue | null) => {
@@ -51,6 +54,7 @@ export async function parseExamForm(f: FormData): Promise<{ fields: ExamFields; 
       text: html(f.get("text")),
       analysis: html(f.get("analysis")),
       GroupGen_ID,
+      caseId,
       pdf,
       removePdf: f.get("removePdf") === "on",
     },

@@ -9,11 +9,13 @@ export default function ExamActions({
   analysisHtml,
   persons,
   groups,
+  cases,
 }: {
   exam: EditableExam;
   analysisHtml: string; // already sanitized on the server
   persons: { id: number; name: string }[];
   groups: { id: number; name: string }[];
+  cases: { id: number; name: string }[];
 }) {
   const [panel, setPanel] = useState<"analysis" | "pdf" | null>(null);
   const [editing, setEditing] = useState(false);
@@ -51,7 +53,7 @@ export default function ExamActions({
         </div>
       )}
 
-      <EditGeneralExam exam={exam} persons={persons} groups={groups} open={editing} onClose={() => setEditing(false)} />
+      <EditGeneralExam exam={exam} persons={persons} groups={groups} cases={cases} open={editing} onClose={() => setEditing(false)} />
     </>
   );
 }

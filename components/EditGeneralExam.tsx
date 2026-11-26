@@ -11,6 +11,7 @@ export type EditableExam = {
   text: string | null;
   analysis: string | null;
   groupId: number | null;
+  caseId: number | null;
   hasPdf: boolean;
   pdfName: string | null;
 };
@@ -20,6 +21,7 @@ export default function EditGeneralExam({
   exam,
   persons,
   groups,
+  cases,
   open,
   onClose,
 }: {
@@ -28,6 +30,7 @@ export default function EditGeneralExam({
   exam: EditableExam;
   persons: { id: number; name: string }[];
   groups: { id: number; name: string }[];
+  cases: { id: number; name: string }[];
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -90,6 +93,12 @@ export default function EditGeneralExam({
             <select name="group" defaultValue={exam.groupId ?? ""}>
               <option value="">— καμία —</option>
               {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            </select>
+          </label>
+          <label>Υπόθεση
+            <select name="case" defaultValue={exam.caseId ?? ""}>
+              <option value="">— καμία —</option>
+              {cases.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
           <RichTextField name="text" label="Κείμενο" initialHtml={exam.text ?? ""} minHeight={160} />
