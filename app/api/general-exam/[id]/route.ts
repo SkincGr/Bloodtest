@@ -18,6 +18,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   });
 }
 
+// DELETE: removes the whole record (details, text, analysis and the PDF).
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const id = Number((await params).id);
+  if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: "Άγνωστη εγγραφή" }, { status: 404 });
+  const r = await prisma.generalExam.deleteMany({ where: { id } });
+  if (!r.count) return NextResponse.json({ error: "Άγνωστη εγγραφή" }, { status: 404 });
+  return NextResponse.json({ ok: true });
+}
+
 // PATCH multipart (same fields as the create form): edits the record. A new `prototype` PDF replaces the old one,
 // removePdf=on drops it, otherwise the stored PDF is kept.
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {

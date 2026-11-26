@@ -54,6 +54,9 @@ function useSavePart(examId: number, part: Tab, onSaved: (saved: FormData) => vo
 function DetailsPane({ exam, persons, groups, cases }: { exam: EditableExam; persons: Named; groups: Named; cases: Named }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [delError, setDelError] = useState("");
   const { busy, error, setError, save } = useSavePart(exam.id, "details", (fd) => {
     setEditing(false);
     const person = Number(fd.get("person"));
@@ -61,6 +64,19 @@ function DetailsPane({ exam, persons, groups, cases }: { exam: EditableExam; per
     router.push(`/exams/archive?person=${person}&id=${exam.id}`); // the record now belongs to someone else
     return "navigated";
   });
+  async function remove() {
+    setDeleting(true);
+    setDelError("");
+    try {
+      const res = await fetch(`/api/general-exam/${exam.id}`, { method: "DELETE" });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error ?? "Αποτυχία διαγραφής");
+      router.replace(`/exams/archive?person=${exam.personId}`); // the record is gone: back to the list (fetched fresh)
+    } catch (err) {
+      setDelError(err instanceof Error ? err.message : "Αποτυχία διαγραφής");
+      setDeleting(false);
+    }
+  }
   const name = (list: Named, id: number | null) => list.find((x) => x.id === id)?.name ?? "—";
   const rows: [string, string][] = [
     ["Πρόσωπο", name(persons, exam.personId)],
@@ -102,14 +118,28 @@ function DetailsPane({ exam, persons, groups, cases }: { exam: EditableExam; per
     </form>
   ) : (
     <>
-      <div className="row" style={{ marginBottom: 8 }}>
-        <button type="button" className="ghost" onClick={() => setEditing(true)}>Επεξεργασία</button>
-      </div>
       <dl className="details">
         {rows.map(([k, v]) => (
           <div key={k}><dt className="muted">{k}</dt><dd>{v}</dd></div>
         ))}
       </dl>
+      <div className="row" style={{ marginTop: 16 }}>
+        <button type="button" className="ghost" disabled={confirming} onClick={() => setEditing(true)}>Επεξεργασία</button>
+        <button type="button" className="ghost" disabled={confirming} onClick={() => setConfirming(true)}>🗑 Διαγραφή εγγραφής</button>
+      </div>
+      {confirming && (
+        <div className="confirm">
+          <p>
+            Να διαγραφεί η εγγραφή <strong>«{exam.title}»</strong> ({exam.date.split("-").reverse().join("/")}); Θα χαθούν το κείμενο, η ανάλυση
+            και το PDF της. Δεν αναιρείται.
+          </p>
+          <div className="row">
+            <button type="button" disabled={deleting} onClick={remove}>{deleting ? "Διαγραφή…" : "Ναι, διαγραφή"}</button>
+            <button type="button" className="ghost" disabled={deleting} onClick={() => { setConfirming(false); setDelError(""); }}>Όχι</button>
+            {delError && <span className="bad">{delError}</span>}
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -131,10 +161,10 @@ function HtmlPane({ examId, field, label, raw, html }: { examId: number; field: 
         </form>
       ) : (
         <>
-          <div className="row" style={{ marginBottom: 8 }}>
+          {html ? <div dangerouslySetInnerHTML={{ __html: html }} /> : <p className="muted">Δεν υπάρχει {label.toLowerCase()}.</p>}
+          <div className="row" style={{ marginTop: 12 }}>
             <button type="button" className="ghost" onClick={() => setEditing(true)}>Επεξεργασία</button>
           </div>
-          {html ? <div dangerouslySetInnerHTML={{ __html: html }} /> : <p className="muted">Δεν υπάρχει {label.toLowerCase()}.</p>}
         </>
       )}
     </>
@@ -168,19 +198,19 @@ function PdfPane({ exam }: { exam: EditableExam }) {
     </form>
   ) : (
     <>
-      <div className="row" style={{ marginBottom: 8 }}>
-        <button type="button" className="ghost" onClick={() => setEditing(true)}>Επεξεργασία</button>
-        {exam.hasPdf && (
-          <span className="muted small">
-            {exam.pdfName} <a href={src} target="_blank" rel="noreferrer">Άνοιγμα σε νέα καρτέλα ↗</a>
-          </span>
-        )}
-      </div>
       {exam.hasPdf ? (
-        <iframe src={src} title="Πρότυπο (PDF)" style={{ width: "100%", height: "75vh", border: "1px solid var(--line)", borderRadius: 6 }} />
+        <>
+          <p className="muted small" style={{ margin: "0 0 8px" }}>
+            {exam.pdfName} <a href={src} target="_blank" rel="noreferrer">Άνοιγμα σε νέα καρτέλα ↗</a>
+          </p>
+          <iframe src={src} title="Πρότυπο (PDF)" style={{ width: "100%", height: "75vh", border: "1px solid var(--line)", borderRadius: 6 }} />
+        </>
       ) : (
         <p className="muted">Δεν υπάρχει πρότυπο (PDF).</p>
       )}
+      <div className="row" style={{ marginTop: 12 }}>
+        <button type="button" className="ghost" onClick={() => setEditing(true)}>Επεξεργασία</button>
+      </div>
     </>
   );
 }
