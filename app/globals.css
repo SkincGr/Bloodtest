@@ -216,3 +216,8 @@ td.chg0, td.chg1, td.chg2 { border-radius:0; padding:5px 10px; font-weight:600; 
 .mobilepage table th, .mobilepage table td { padding:6px 8px; font-size:14px; }
 .mobilepage .row { gap:8px; }
 .mobilepage .grid.wgrid { min-width:0 !important; width:100% !important; }
+.mobilepage { padding-top:0; }
+.mobilebar { position:sticky; top:0; z-index:50; display:flex; align-items:flex-end; gap:8px; background:var(--bg); padding-top:10px; }
+.mobilebar .mobiletabs { flex:1; min-width:0; }
+.mobilebar .mobileexit { margin-bottom:4px; white-space:nowrap; }
+.mobilebar .mobileexit { background:var(--card); color:var(--text); border-color:var(--line); }

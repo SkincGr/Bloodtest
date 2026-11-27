@@ -12,10 +12,10 @@ export async function weightPersons() {
 }
 
 // What the weight page and the mobile page show: the summary line and the table (or the chart) of the chosen person / period / unit.
-// Defaults: last year, averaged per week.
-export async function readWeightQuery(sp: WeightQuery, persons: { height: number }[], defaultView: "chart" | "table" = "chart") {
+// Defaults: last year (`defaultPeriod`), averaged per week.
+export async function readWeightQuery(sp: WeightQuery, persons: { height: number }[], defaultView: "chart" | "table" = "chart", defaultPeriod = "1y") {
   const height = persons.find((p) => p.height === Number(sp.height))?.height ?? persons[0]?.height;
-  const { period, from, to } = readPeriod({ ...sp, period: sp.period ?? "1y" });
+  const { period, from, to } = readPeriod({ ...sp, period: sp.period ?? defaultPeriod });
   const unit = sp.unit && sp.unit in UNITS ? sp.unit : "week";
   const view = sp.view === "table" ? "table" : sp.view === "chart" ? "chart" : defaultView;
   return { height, period, from, to, unit, view };

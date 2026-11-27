@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 // A phone is sent here from every page; other devices are sent away from it.
 export default async function Mobile({ searchParams }: { searchParams: Promise<WeightQuery> }) {
   const persons = await weightPersons();
-  const q = await readWeightQuery(await searchParams, persons, "table");
+  const q = await readWeightQuery(await searchParams, persons, "table", "1m"); // the last month unless another period is chosen
 
   return (
     <MobileTabs
@@ -19,7 +19,7 @@ export default async function Mobile({ searchParams }: { searchParams: Promise<W
           <WeightReport {...q} view="table" />
         </>
       }
-      add={<NewWeight persons={persons} chartLink={false} />}
+      add={<NewWeight persons={persons} chartLink={false} manualOnly />}
     />
   );
 }

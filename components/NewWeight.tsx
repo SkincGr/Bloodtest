@@ -13,7 +13,7 @@ const show = (w: number) => String(Number(w.toFixed(2))); // 95.4, 90.65 (not ro
 const todayAthens = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Athens" });
 
 // "Νέα μέτρηση": the weight is added by hand (calendar + slider) or from a CSV file.
-export default function NewWeight({ persons, chartLink = true }: { persons: Person[]; chartLink?: boolean }) {
+export default function NewWeight({ persons, chartLink = true, manualOnly = false }: { persons: Person[]; chartLink?: boolean; manualOnly?: boolean }) {
   const router = useRouter();
   const [mode, setMode] = useState<"manual" | "csv">("manual");
   const [height, setHeight] = useState(persons[0]?.height);
@@ -126,13 +126,13 @@ export default function NewWeight({ persons, chartLink = true }: { persons: Pers
             {persons.map((p) => <option key={p.height} value={p.height}>{p.name}</option>)}
           </select>
         </label>
-        <span role="radiogroup" aria-label="Τρόπος εισαγωγής">
+        {!manualOnly && <span role="radiogroup" aria-label="Τρόπος εισαγωγής">
           {([["manual", "Manual"], ["csv", "Εισαγωγή από CSV"]] as const).map(([k, label], n) => (
             <label key={k} style={{ marginLeft: n ? 14 : 0 }}>
               <input type="radio" name="mode" checked={mode === k} onChange={() => { setMode(k); setResult(null); setReplace(null); }} /> {label}
             </label>
           ))}
-        </span>
+        </span>}
       </div>
 
       {mode === "manual" ? (
