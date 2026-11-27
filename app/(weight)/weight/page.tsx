@@ -1,73 +1,18 @@
-import { prisma } from "@/lib/db";
-import { dateFilter, readPeriod } from "@/lib/period";
-import { aggregate, bucketLabel, signed, UNIT_ADJ, UNIT_DAYS, UNITS } from "@/lib/weightUnit";
-import WeightTable from "@/components/WeightTable";
-import LineChart from "@/components/LineChart";
+import WeightReport, { readWeightQuery, weightPersons, type WeightQuery } from "@/components/WeightReport";
 import WeightFilters from "@/components/WeightFilters";
 
 export const dynamic = "force-dynamic";
 
-export default async function Weight({
-  searchParams,
-}: {
-  searchParams: Promise<{ height?: string; period?: string; from?: string; to?: string; unit?: string; view?: string }>;
-}) {
-  const sp = await searchParams;
-  // Persons that have a height; it links them to their rows in Weight.
-  const persons = (await prisma.person.findMany({ where: { height: { not: null } }, orderBy: { id: "asc" } })).map(
-    (p) => ({ name: p.name, height: p.height! }),
-  );
-  const height = persons.find((p) => p.height === Number(sp.height))?.height ?? persons[0]?.height;
-  // Defaults: last year, averaged per week.
-  const { period, from, to } = readPeriod({ ...sp, period: sp.period ?? "1y" });
-  const unit = sp.unit && sp.unit in UNITS ? sp.unit : "week";
-  const view = sp.view === "table" ? "table" : "chart";
-
-  const rows = height
-    ? await prisma.weight.findMany({ where: { height, date: dateFilter(period, from, to) }, orderBy: { date: "asc" } })
-    : [];
-  const weights = rows.map((r) => r.weight);
-  const stat = (n: number) => Number(n.toFixed(2));
-  const points = aggregate(rows.map((r) => ({ date: r.date.toISOString().slice(0, 10), weight: r.weight })), unit);
-  // Table: change from the previous measurement (the previous point of the chart), and that change per day.
-  const tableData = points.map((p, i) => {
-    const d = i ? p.value - points[i - 1].value : 0;
-    const days = i ? (Date.parse(p.date) - Date.parse(points[i - 1].date)) / 86400000 : 0;
-    return { label: bucketLabel(p.date, unit), value: p.value, change: i ? signed(d) : "", rate: i ? d / days : null, pct: i ? (d / days / points[i - 1].value) * 100 : null };
-  });
-  // First -> last measurement of the period, and that change spread over the elapsed time in the display unit.
-  const first = rows[0], last = rows[rows.length - 1];
-  const total = first && last ? last.weight - first.weight : 0;
-  const elapsed = first && last ? (last.date.getTime() - first.date.getTime()) / 86400000 / UNIT_DAYS[unit] : 0;
-  const day = (d: Date) => d.toISOString().slice(0, 10).split("-").reverse().join("/");
+export default async function Weight({ searchParams }: { searchParams: Promise<WeightQuery> }) {
+  const persons = await weightPersons();
+  const q = await readWeightQuery(await searchParams, persons);
 
   return (
     <>
       <div className="head">
-        <WeightFilters persons={persons} height={height} period={period} from={from} to={to} unit={unit} view={view} />
+        <WeightFilters persons={persons} height={q.height} period={q.period} from={q.from} to={q.to} unit={q.unit} view={q.view} />
       </div>
-      {points.length === 0 ? (
-        <p className="muted">Καμία μέτρηση στην επιλεγμένη περίοδο.</p>
-      ) : (
-        <div className="card">
-          <p className="muted small">
-            {rows.length} μετρήσεις · {points.length} σημεία (μέσος όρος ανά {UNITS[unit].toLowerCase()}) · Max:{" "}
-            <b>{stat(Math.max(...weights))}</b> · Min: <b>{stat(Math.min(...weights))}</b> · Average:{" "}
-            <b>{stat(weights.reduce((a, b) => a + b, 0) / weights.length)}</b>
-            {elapsed > 0 && (
-              <>
-                {" "}· Μεταβολή: <b title={`${day(first.date)}: ${first.weight} kg → ${day(last.date)}: ${last.weight} kg`}>{signed(total)}</b>{" "}
-                (πρώτη → τελευταία μέτρηση) · Μέση {UNIT_ADJ[unit]} μεταβολή: <b>{signed(total / elapsed)}</b>
-              </>
-            )}
-          </p>
-          {view === "chart" ? (
-            <LineChart points={points} min={null} max={null} condition={null} unit={unit} />
-          ) : (
-            <WeightTable rows={tableData} unitLabel={UNITS[unit]} />
-          )}
-        </div>
-      )}
+      <WeightReport {...q} />
     </>
   );
 }

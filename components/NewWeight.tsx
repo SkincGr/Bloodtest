@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import WeightCalendar from "./WeightCalendar";
 import { MAX_KG, MIN_KG, parseWeightCsv, type CsvIssue, type CsvRow } from "@/lib/weightCsv";
@@ -12,7 +13,8 @@ const show = (w: number) => String(Number(w.toFixed(2))); // 95.4, 90.65 (not ro
 const todayAthens = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Athens" });
 
 // "Νέα μέτρηση": the weight is added by hand (calendar + slider) or from a CSV file.
-export default function NewWeight({ persons }: { persons: Person[] }) {
+export default function NewWeight({ persons, chartLink = true }: { persons: Person[]; chartLink?: boolean }) {
+  const router = useRouter();
   const [mode, setMode] = useState<"manual" | "csv">("manual");
   const [height, setHeight] = useState(persons[0]?.height);
   const [result, setResult] = useState<Result | null>(null);
@@ -84,6 +86,7 @@ export default function NewWeight({ persons }: { persons: Person[] }) {
     if (status !== 200) return setResult({ ok: false, text: j.error ?? "Σφάλμα" });
     setResult({ ok: true, text: `${j.updated ? "Ενημερώθηκε" : "Αποθηκεύτηκε"}: ${name}, ${fmt(date)}, ${kg} kg` });
     setSaved((n) => n + 1);
+    router.refresh(); // other parts of the page that show the weights (the mobile page's table) read them again
   }
 
   async function readFile(f: File | undefined) {
@@ -109,6 +112,7 @@ export default function NewWeight({ persons }: { persons: Person[] }) {
     setFile("");
     if (input.current) input.current.value = "";
     setSaved((n) => n + 1);
+    router.refresh();
   }
 
   if (!persons.length) return <p className="muted">Κανένα πρόσωπο δεν έχει ύψος· το ύψος συνδέει το πρόσωπο με τα βάρη του.</p>;
@@ -229,7 +233,7 @@ export default function NewWeight({ persons }: { persons: Person[] }) {
       {result && (
         <div className="row" style={{ marginTop: 12 }}>
           <span className={result.ok ? "ok" : "bad"}>{result.text}</span>
-          {result.ok && <Link href={`/weight?height=${height}`}>Άνοιγμα στο Γράφημα →</Link>}
+          {result.ok && chartLink && <Link href={`/weight?height=${height}`}>Άνοιγμα στο Γράφημα →</Link>}
         </div>
       )}
     </div>

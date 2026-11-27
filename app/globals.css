@@ -205,3 +205,14 @@ td.chg0, td.chg1, td.chg2 { border-radius:0; padding:5px 10px; font-weight:600; 
 .druggrid { display:grid; grid-template-columns:32px minmax(150px,1.5fr) minmax(110px,1fr) minmax(90px,1fr) 232px; align-items:center; gap:12px; text-align:left; }
 .druggrid-head { padding-bottom:2px; }
 @media (max-width:900px) { .druggrid { grid-template-columns:32px 1fr 1fr; } .druggrid > :last-child { grid-column:2 / -1; } .druggrid-head { display:none; } }
+
+/* Mobile page (/m): two tabs side by side, big touch targets */
+.mobilepage { padding:12px 12px 24px; }
+.mobiletabs { margin-top:0; }
+.mobiletabs button[role=tab] { flex:1; padding:12px 8px; font-size:14px; }
+.mobilepage .card { padding:12px; }
+.mobilepage select, .mobilepage button, .mobilepage input:not([type=radio]):not([type=checkbox]) { min-height:40px; }
+.mobilepage .cal { width:100%; }
+.mobilepage table th, .mobilepage table td { padding:6px 8px; font-size:14px; }
+.mobilepage .row { gap:8px; }
+.mobilepage .grid.wgrid { min-width:0 !important; width:100% !important; }

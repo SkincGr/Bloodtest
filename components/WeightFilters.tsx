@@ -3,7 +3,8 @@ import { useRouter } from "next/navigation";
 import { PERIODS } from "@/lib/period";
 import { UNITS } from "@/lib/weightUnit";
 
-// Height / period / display-unit dropdowns of the weight page. Any change reloads /weight with the new query.
+// Height / period / display-unit dropdowns of the weight page. Any change reloads the page with the new query.
+// `compact` (mobile page): no title and no table / chart switch, and it reloads `basePath` instead of /weight.
 export default function WeightFilters({
   persons,
   height,
@@ -12,6 +13,8 @@ export default function WeightFilters({
   to,
   unit,
   view,
+  compact = false,
+  basePath = "/weight",
 }: {
   persons: { name: string; height: number }[];
   height?: number;
@@ -20,6 +23,8 @@ export default function WeightFilters({
   to: string;
   unit: string;
   view: string;
+  compact?: boolean;
+  basePath?: string;
 }) {
   const router = useRouter();
   const go = (p: { height?: number; period?: string; from?: string; to?: string; unit?: string; view?: string }) => {
@@ -31,12 +36,12 @@ export default function WeightFilters({
       if (f) q.set("from", f);
       if (t) q.set("to", t);
     }
-    router.push(`/weight?${q}`);
+    router.push(`${basePath}?${q}`);
   };
 
   return (
     <>
-      <h1>
+      {!compact && <h1>
         Βάρος{" "}
         <span role="radiogroup" aria-label="Μορφή" style={{ fontSize: 15, fontWeight: 400 }}>
           (
@@ -47,7 +52,7 @@ export default function WeightFilters({
           ))}
           )
         </span>
-      </h1>
+      </h1>}
       <div className="row" style={{ margin: 0 }}>
       <label className="muted">
         Πρόσωπο{" "}
