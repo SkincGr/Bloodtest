@@ -1,4 +1,4 @@
-:root { --bg:#f6f7f9; --card:#fff; --text:#1c2430; --muted:#6b7686; --line:#e3e7ed; --accent:#1f6feb; --bad:#c62828; --badbg:#fdecea; --ok:#1b7f3b; }
+:root { --topbar:102px; /* height of the two fixed menu rows */ --bg:#f6f7f9; --card:#fff; --text:#1c2430; --muted:#6b7686; --line:#e3e7ed; --accent:#1f6feb; --bad:#c62828; --badbg:#fdecea; --ok:#1b7f3b; }
 @media (prefers-color-scheme: dark) { :root { --bg:#0f1318; --card:#181e26; --text:#e6eaf0; --muted:#8b96a5; --line:#2a323d; --accent:#5b9dff; --bad:#ff8a80; --badbg:#3a1f1f; --ok:#6fd68c; } }
 * { box-sizing: border-box; }
 body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
@@ -28,7 +28,7 @@ tr.group td { background:var(--grp); font-weight:600; color:var(--grptext); }
 /* subgroup rows (Συκώτι, Χοληστερίνη, …) under a group header */
 tr.subgroup td { background:var(--bg); font-weight:600; font-size:13px; color:var(--muted); padding-left:18px; }
 .split { display:grid; grid-template-columns:200px 1fr; gap:16px; align-items:start; }
-.dates { display:flex; flex-direction:column; padding:8px; position:sticky; top:12px; max-height:80vh; overflow-y:auto; margin:0; }
+.dates { display:flex; flex-direction:column; padding:8px; position:sticky; top:calc(var(--topbar) + 12px); max-height:calc(100vh - var(--topbar) - 32px); overflow-y:auto; margin:0; }
 .dates .yr { background:var(--grp); color:var(--grptext); font-weight:800; font-size:20px; line-height:1.3; padding:6px 10px; border-radius:6px; margin:10px 0 4px; }
 .dates .yr:first-child { margin-top:0; }
 .dates a { padding:6px 10px 6px 18px; border-radius:6px; color:var(--text); text-decoration:none; }
@@ -37,7 +37,7 @@ tr.subgroup td { background:var(--bg); font-weight:600; font-size:13px; color:va
 @media (max-width:700px) { .split { grid-template-columns:1fr; } .dates { position:static; max-height:220px; } }
 .split2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:start; }
 .split2 > .card { margin:0; }
-.pdfpane { padding:0; overflow:auto; position:sticky; top:12px; height:calc(100vh - 110px); min-height:500px; }
+.pdfpane { padding:0; overflow:auto; position:sticky; top:calc(var(--topbar) + 12px); height:calc(100vh - var(--topbar) - 32px); min-height:500px; }
 .pdfpages { background:#8a8f98; display:flex; flex-direction:column; gap:8px; padding:8px; }
 .pdfpage { position:relative; width:100%; background:#fff; }
 .pdfpage img { width:100%; height:100%; display:block; }
@@ -197,3 +197,11 @@ td.chg0, td.chg1, td.chg2 { border-radius:0; padding:5px 10px; font-weight:600; 
 .details > div { display:grid; grid-template-columns:130px 1fr; gap:12px; }
 .details dt, .details dd { margin:0; }
 .details dd { font-weight:600; }
+
+/* The two menu rows (sections + sub menu) stay at the top while the page scrolls */
+.topbar { position:sticky; top:0; z-index:50; }
+
+/* Φάρμακα tab: one line per drug (name, frequency, dose) with its buttons next to it */
+.druggrid { display:grid; grid-template-columns:32px minmax(150px,1.5fr) minmax(110px,1fr) minmax(90px,1fr) 232px; align-items:center; gap:12px; text-align:left; }
+.druggrid-head { padding-bottom:2px; }
+@media (max-width:900px) { .druggrid { grid-template-columns:32px 1fr 1fr; } .druggrid > :last-child { grid-column:2 / -1; } .druggrid-head { display:none; } }

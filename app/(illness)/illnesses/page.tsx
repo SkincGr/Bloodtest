@@ -15,7 +15,7 @@ function reportTitle(seq: number, at: Date) {
   return `${seq} ${MONTHS[Number(m) - 1]} ${y}`;
 }
 
-export default async function History({ searchParams }: { searchParams: Promise<{ person?: string; report?: string }> }) {
+export default async function History({ searchParams }: { searchParams: Promise<{ person?: string; report?: string; history?: string }> }) {
   const sp = await searchParams;
   const persons = await prisma.person.findMany({ orderBy: { id: "asc" } });
   const personId = Number(sp.person) || persons[0]?.id;
@@ -40,7 +40,10 @@ export default async function History({ searchParams }: { searchParams: Promise<
           ))}
         </select>
         <button type="submit">Εμφάνιση</button>
-        {personId && <CreateAnalysisButton personId={personId} />}
+        {personId && (
+          <CreateAnalysisButton personId={personId}
+            since={reports[0] ? reports[0].createdAt.toLocaleDateString("el-GR", { timeZone: "Europe/Athens" }) : null} />
+        )}
       </form>
 
       <div className="split">
@@ -66,6 +69,9 @@ export default async function History({ searchParams }: { searchParams: Promise<
                 Δημιουργήθηκε {report.createdAt.toLocaleString("el-GR", { timeZone: "Europe/Athens" })}
                 {report.model ? ` · ${report.model}` : ""} · Ενημερωτικό κείμενο, δεν αντικαθιστά τον γιατρό.
               </p>
+              {sp.history === "1" && (
+                <p className="ok small">Μια περίληψη προστέθηκε στο τέλος του <Link href={`/illnesses?person=${personId}`}>Ιστορικού</Link>.</p>
+              )}
               <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(report.html) }} />
             </div>
           ) : (

@@ -89,6 +89,38 @@ model ExamCase {
   exams GeneralExam[]
 }
 
+// Φάρμακο: a drug, defined once and used by many records through ExamDrug.
+model Drug {
+  id        Int        @id @default(autoincrement())
+  name      String     @unique // brand name
+  substance String? // δραστική ουσία
+  form      String? // δισκίο, κάψουλα, ένεση, ...
+  strength  String? // e.g. "100 mg"
+  category  String? // category or indication
+  notes     String?
+  uses      ExamDrug[]
+}
+
+// A drug taken in relation to a general exam record (many-to-many Drug <-> GeneralExam with the details of the treatment).
+model ExamDrug {
+  id          Int         @id @default(autoincrement())
+  examId      Int
+  exam        GeneralExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  drugId      Int
+  drug        Drug        @relation(fields: [drugId], references: [id], onDelete: Restrict)
+  startDate   DateTime    @db.Date
+  endDate     DateTime?   @db.Date // empty = still taking it
+  frequency   String? // free text, e.g. "1 το πρωί"
+  dose        String? // e.g. "2 δισκία"
+  route       String? // από το στόμα, ένεση, τοπικά, ...
+  sideEffects String? // side effects that showed up
+  notes       String?
+  prescriber  String?
+
+  @@index([examId])
+  @@index([drugId])
+}
+
 // A general (free-form) exam record: text and analysis, plus the original PDF.
 model GeneralExam {
   id            Int       @id @default(autoincrement())
@@ -104,6 +136,7 @@ model GeneralExam {
   groupGen      GroupGen? @relation(fields: [GroupGen_ID], references: [GroupGen_ID])
   caseId        Int?
   examCase      ExamCase? @relation(fields: [caseId], references: [id])
+  drugs         ExamDrug[]
 
   @@index([personId, date])
 }

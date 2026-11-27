@@ -12,8 +12,17 @@ export const SECTIONS: Section[] = [
     sub: [],
   },
   {
+    href: "/exams/archive",
+    label: "Εξετάσεις",
+    paths: ["/exams"],
+    sub: [
+      { href: "/exams/archive", label: "Αρχείο" },
+      { href: "/exams/import", label: "Εισαγωγή" },
+    ],
+  },
+  {
     href: "/tests",
-    label: "Εξετάσεις Αίματος",
+    label: "Αιματολογικές",
     paths: ["/tests", "/import", "/history", "/outliers", "/frequency", "/trends"],
     sub: [
       { href: "/tests", label: "Αρχείο" },
@@ -24,17 +33,8 @@ export const SECTIONS: Section[] = [
     ],
   },
   {
-    href: "/exams/archive",
-    label: "Εξετάσεις",
-    paths: ["/exams"],
-    sub: [
-      { href: "/exams/archive", label: "Αρχείο" },
-      { href: "/exams/import", label: "Εισαγωγή" },
-    ],
-  },
-  {
     href: "/weight",
-    label: "Εξέλιξη Βάρους",
+    label: "Παρακολούθηση Βάρους",
     paths: ["/weight"],
     sub: [
       { href: "/weight", label: "Γράφημα", exact: true },

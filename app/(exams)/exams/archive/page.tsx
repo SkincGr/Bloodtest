@@ -45,6 +45,10 @@ export default async function ExamsArchive({ searchParams }: { searchParams: Pro
         omit: { prototype: true },
       })
     : null;
+  const [drugs, drugLinks] = await Promise.all([
+    prisma.drug.findMany({ orderBy: { name: "asc" } }),
+    exam ? prisma.examDrug.findMany({ where: { examId: exam.id }, orderBy: [{ startDate: "asc" }, { id: "asc" }] }) : [],
+  ]);
   const hasPdf = exam ? (await prisma.generalExam.count({ where: { id: exam.id, prototype: { not: null } } })) > 0 : false;
 
   return (
@@ -118,6 +122,19 @@ export default async function ExamsArchive({ searchParams }: { searchParams: Pro
                   persons={persons.map((p) => ({ id: p.id, name: p.name }))}
                   groups={groups.map((g) => ({ id: g.GroupGen_ID, name: g.name }))}
                   cases={cases.map((c) => ({ id: c.id, name: c.name }))}
+                  drugs={drugs.map((d) => ({ id: d.id, name: d.name, strength: d.strength, form: d.form }))}
+                  links={drugLinks.map((l) => ({
+                    id: l.id,
+                    drugId: l.drugId,
+                    startDate: l.startDate.toISOString().slice(0, 10),
+                    endDate: l.endDate ? l.endDate.toISOString().slice(0, 10) : null,
+                    frequency: l.frequency,
+                    dose: l.dose,
+                    route: l.route,
+                    sideEffects: l.sideEffects,
+                    notes: l.notes,
+                    prescriber: l.prescriber,
+                  }))}
                 />
               </>
             )}

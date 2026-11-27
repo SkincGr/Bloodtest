@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import RichTextField from "./RichTextField";
+import ExamDrugsPane, { type DrugLink, type DrugOption } from "./ExamDrugsPane";
 
 export type EditableExam = {
   id: number;
@@ -17,10 +18,11 @@ export type EditableExam = {
 };
 type Named = { id: number; name: string }[];
 
-type Tab = "details" | "text" | "analysis" | "pdf";
+type Tab = "details" | "text" | "drugs" | "analysis" | "pdf";
 const TABS: { id: Tab; label: string }[] = [
-  { id: "details", label: "Στοιχεία" },
-  { id: "text", label: "Κείμενο" },
+  { id: "details", label: "Κάρτα" },
+  { id: "text", label: "Γνωμάτευση" },
+  { id: "drugs", label: "Φάρμακα" },
   { id: "analysis", label: "Ανάλυση" },
   { id: "pdf", label: "Πρότυπο" },
 ];
@@ -50,7 +52,7 @@ function useSavePart(examId: number, part: Tab, onSaved: (saved: FormData) => vo
   return { busy, error, setError, save };
 }
 
-// Στοιχεία tab: person, date, title, group, case. Επεξεργασία → form → Φύλαξη.
+// Κάρτα tab: person, date, title, group, case. Επεξεργασία → form → Φύλαξη.
 function DetailsPane({ exam, persons, groups, cases }: { exam: EditableExam; persons: Named; groups: Named; cases: Named }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -216,7 +218,7 @@ function PdfPane({ exam }: { exam: EditableExam }) {
 }
 
 // The three tabs of a record in the archive: ΚΕΙΜΕΝΟ · ΑΝΑΛΥΣΗ · ΠΡΟΤΥΠΟ. Each one shows its content and has its own
-// Επεξεργασία / Φύλαξη. The first tab, Στοιχεία, holds the details of the record (person, date, title, group, case).
+// Επεξεργασία / Φύλαξη. The first tab, Κάρτα, holds the details of the record (person, date, title, group, case).
 // All panels stay mounted (hidden when not selected), so an edit in progress survives switching tabs.
 export default function ExamTabs({
   exam,
@@ -225,6 +227,8 @@ export default function ExamTabs({
   persons,
   groups,
   cases,
+  drugs,
+  links,
 }: {
   exam: EditableExam;
   textHtml: string; // already sanitized on the server
@@ -232,8 +236,10 @@ export default function ExamTabs({
   persons: Named;
   groups: Named;
   cases: Named;
+  drugs: DrugOption[]; // the list of drugs to pick from
+  links: DrugLink[]; // the drugs of this record
 }) {
-  const [tab, setTab] = useState<Tab>("details"); // a record opens on Στοιχεία
+  const [tab, setTab] = useState<Tab>("details"); // a record opens on Κάρτα
   const [visited, setVisited] = useState<Set<Tab>>(new Set(["details"])); // the PDF viewer loads when first opened
   const pick = (t: Tab) => { setTab(t); setVisited(new Set(visited).add(t)); };
 
@@ -243,7 +249,7 @@ export default function ExamTabs({
         {TABS.map((t) => (
           <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`pane-${t.id}`}
             className={tab === t.id ? "on" : ""} onClick={() => pick(t.id)}>
-            {t.label}
+            {t.label}{t.id === "drugs" && links.length > 0 ? ` (${links.length})` : ""}
           </button>
         ))}
       </div>
@@ -252,7 +258,10 @@ export default function ExamTabs({
         {visited.has("details") && <DetailsPane exam={exam} persons={persons} groups={groups} cases={cases} />}
       </div>
       <div role="tabpanel" id="pane-text" aria-labelledby="tab-text" hidden={tab !== "text"} className="examtabpane">
-        <HtmlPane examId={exam.id} field="text" label="Κείμενο" raw={exam.text} html={textHtml} />
+        <HtmlPane examId={exam.id} field="text" label="Γνωμάτευση" raw={exam.text} html={textHtml} />
+      </div>
+      <div role="tabpanel" id="pane-drugs" aria-labelledby="tab-drugs" hidden={tab !== "drugs"} className="examtabpane">
+        {visited.has("drugs") && <ExamDrugsPane examId={exam.id} examDate={exam.date} drugs={drugs} links={links} />}
       </div>
       <div role="tabpanel" id="pane-analysis" aria-labelledby="tab-analysis" hidden={tab !== "analysis"} className="examtabpane">
         {visited.has("analysis") && <HtmlPane examId={exam.id} field="analysis" label="Ανάλυση" raw={exam.analysis} html={analysisHtml} />}
