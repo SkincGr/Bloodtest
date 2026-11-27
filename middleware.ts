@@ -6,12 +6,10 @@ const PHONE = /Android.+Mobile|iPhone|iPod|Windows Phone|IEMobile|BlackBerry|Ope
 
 export async function middleware(req: NextRequest) {
   if (await verifySession(req.cookies.get(COOKIE)?.value)) {
-    // A phone gets one page only (/m), unless it chose "Πλήρης εμφάνιση" (cookie `full`, until the browser is closed);
-    // on any other device /m doesn't exist.
+    // A phone gets one page only (/m); on any other device /m doesn't exist.
     const { pathname } = req.nextUrl;
     const phone = PHONE.test(req.headers.get("user-agent") ?? "");
-    const full = req.cookies.get("full")?.value === "1";
-    if (phone && !full && pathname !== "/m" && !pathname.startsWith("/api/")) return NextResponse.redirect(new URL("/m", req.url));
+    if (phone && pathname !== "/m" && !pathname.startsWith("/api/")) return NextResponse.redirect(new URL("/m", req.url));
     if (!phone && pathname === "/m") return NextResponse.redirect(new URL("/", req.url));
     return NextResponse.next();
   }

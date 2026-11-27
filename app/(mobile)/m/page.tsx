@@ -1,4 +1,3 @@
-import FullSiteButton from "@/components/FullSiteButton";
 import MobileTabs from "@/components/MobileTabs";
 import NewWeight from "@/components/NewWeight";
 import WeightFilters from "@/components/WeightFilters";
@@ -13,7 +12,6 @@ export default async function Mobile({ searchParams }: { searchParams: Promise<W
   const q = await readWeightQuery(await searchParams, persons, "table");
 
   return (
-    <>
     <MobileTabs
       weight={
         <>
@@ -23,7 +21,5 @@ export default async function Mobile({ searchParams }: { searchParams: Promise<W
       }
       add={<NewWeight persons={persons} chartLink={false} />}
     />
-    <FullSiteButton />
-    </>
   );
 }
